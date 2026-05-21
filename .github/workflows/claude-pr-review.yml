@@ -1,0 +1,46 @@
+name: Claude PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+jobs:
+  claude-review:
+    name: Claude automatic review
+    # Safety: only run automatic Claude review on branches from this repository.
+    # For fork PRs, a maintainer can manually trigger review with @claude after inspection.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude PR review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request using REVIEW.md and CLAUDE.md.
+
+            Focus on:
+            - correctness and edge cases
+            - security risks
+            - missing tests
+            - documentation gaps
+            - maintainability
+
+            Keep comments concise and actionable. Do not request unrelated rewrites.
+          claude_args: |
+            --max-turns 6
+            --allowedTools "Bash(python -m pip install --upgrade pip),Bash(pip install -e .[dev]),Bash(ruff check .),Bash(pytest -q)"
